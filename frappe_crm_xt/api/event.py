@@ -401,7 +401,8 @@ def _send_email_notification(notification, event_start, before_value, interval):
 		subject = f"Event Reminder: {notification.subject}"
 
 		if notification.owner and notification.owner != "Administrator":
-			recipients.add(notification.owner)
+			# The event's owner is a user ID, which from Frappe v17 is not their email address
+			recipients.add(frappe.get_cached_value("User", notification.owner, "email"))
 
 		participant_emails = notification.get("event_participants") or []
 		if participant_emails:
