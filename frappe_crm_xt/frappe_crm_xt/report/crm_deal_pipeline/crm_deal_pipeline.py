@@ -1,11 +1,8 @@
 # Copyright (c) 2025, rtCamp and contributors
 # For license information, please see license.txt
 
-from erpnext.accounts.utils import get_fiscal_year
-from frappe import _, get_all, qb
+from frappe import _, qb
 from frappe.query_builder.functions import Count, Sum
-from frappe.utils import getdate
-from pypika import Case
 
 
 def execute(filters=None):
