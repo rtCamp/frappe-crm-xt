@@ -20,6 +20,9 @@ def search_link(
 	ignore_user_permissions: bool = False,
 	*,
 	link_fieldname: str | None = None,
+	start: int = 0,
+	include_image: bool = False,
+	keep_order: bool = False,
 ):
 	"""Default page_length to 20, then delegate to the live search_link override (rtcamp's, else core)."""
 	page_length = page_length or LINK_PAGE_LENGTH
@@ -38,6 +41,10 @@ def search_link(
 			searchfield=searchfield,
 			reference_doctype=reference_doctype,
 			ignore_user_permissions=ignore_user_permissions,
+			link_fieldname=link_fieldname,
+			start=start,
+			include_image=include_image,
+			keep_order=keep_order,
 		)
 
 	from frappe.desk import search as _search
@@ -52,4 +59,7 @@ def search_link(
 		reference_doctype=reference_doctype,
 		ignore_user_permissions=ignore_user_permissions,
 		link_fieldname=link_fieldname,
+		start=start,
+		include_image=include_image,
+		keep_order=keep_order,
 	)
