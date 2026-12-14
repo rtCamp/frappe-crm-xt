@@ -124,7 +124,12 @@ function injectFCRMRoute() {
   if (routes.some((r) => r.path === '/xt/list/:doctype')) return
 
   try {
-    router.addRoute({ path: '/xt/list/:doctype', component: _extShim })
+    // named: FCRM renders its Layout only when $route.name is set
+    router.addRoute({
+      path: '/xt/list/:doctype',
+      name: 'XT List',
+      component: _extShim,
+    })
     // If the page loaded directly on one of our routes, the router already
     // resolved to a 404/redirect before we registered the route.  Re-push
     // the current location so the newly-added route can match.
