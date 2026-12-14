@@ -3,12 +3,17 @@
 
 frappe.query_reports["CRM Lead Conversion Rate"] = {
 	filters: [
-		{
-			fieldname: "year",
-			label: __("Fiscal Year"),
-			fieldtype: "Link",
-			options: "Fiscal Year",
-		},
+		// Fiscal Year is an ERPNext doctype: offered only where ERPNext is installed
+		...(frappe.boot.versions?.erpnext
+			? [
+					{
+						fieldname: "year",
+						label: __("Fiscal Year"),
+						fieldtype: "Link",
+						options: "Fiscal Year",
+					},
+				]
+			: []),
 		{
 			fieldname: "month",
 			label: __("Month"),
