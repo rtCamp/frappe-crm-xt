@@ -9,7 +9,7 @@ NEW = '"custom_service_type", "custom_other_services"'
 def execute():
 	for name, layout in frappe.get_all(
 		"CRM Fields Layout",
-		filters={"dt": ["in", ["CRM Lead", "CRM Deal"]]},
+		filters={"dt": ["in", ["CRM Lead", "CRM Deal"]], "type": "Data Fields"},
 		fields=["name", "layout"],
 		as_list=True,
 	):
