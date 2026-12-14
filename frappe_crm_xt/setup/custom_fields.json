@@ -271,6 +271,13 @@
       "insert_after": "custom_project_details"
     },
     {
+      "fieldname": "custom_other_services",
+      "fieldtype": "Table MultiSelect",
+      "label": "Other Services",
+      "options": "CRM Other Service",
+      "insert_after": "custom_service_type"
+    },
+    {
       "fieldname": "custom_project_type",
       "fieldtype": "Link",
       "label": "Project Type",
@@ -568,6 +575,13 @@
       "label": "Service Type",
       "insert_after": "custom_description",
       "translatable": 1
+    },
+    {
+      "fieldname": "custom_other_services",
+      "fieldtype": "Table MultiSelect",
+      "label": "Other Services",
+      "options": "CRM Other Service",
+      "insert_after": "custom_service_type"
     },
     {
       "fieldname": "custom_deal_type",
