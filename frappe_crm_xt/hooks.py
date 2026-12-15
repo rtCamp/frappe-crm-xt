@@ -48,6 +48,17 @@ doc_events = {
 }
 
 
+# Expose read-only attributes that Slack/email Notification conditions can read.
+# Conditions lost DB access in Frappe v16.65, so the lookups they used to do
+# inline (deal pipeline, recent-intake de-dup) now live on the document.
+# Mixins (extend_doctype_class) stack with other apps' overrides, unlike
+# override_doctype_class which replaces the controller outright.
+extend_doctype_class = {
+	"FCRM Note": ["frappe_crm_xt.overrides.fcrm_note.FCRMNoteDealPipeline"],
+	"CRM Deal": ["frappe_crm_xt.overrides.crm_deal.CRMDealIntakeDedup"],
+}
+
+
 override_whitelisted_methods = {
 	# Append frappe_gmail_thread activity entries to FCRM's activity feed.
 	"crm.api.activities.get_activities": "frappe_crm_xt.api.activity.get_activities",
