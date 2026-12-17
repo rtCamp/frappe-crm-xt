@@ -32,3 +32,49 @@ def get_linked_docs_of_document(doctype: str, docname: str):
 		for row in rows
 		if row.get("reference_doctype") not in _HIDDEN_FROM_MODAL and row.get("doc") not in _HIDDEN_FROM_MODAL
 	]
+
+
+_CRM_CONTACT_LINK_DOCTYPES = ("CRM Lead", "CRM Deal", "CRM Organization", "Customer")
+
+
+@frappe.whitelist()
+def get_data(doctype: str, filters: dict, **kwargs):
+	"""Run upstream `crm.api.doc.get_data`, limiting the Contact list to CRM-related contacts."""
+	from crm.api.doc import get_data as upstream
+
+	if doctype == "Contact":
+		filters = {**filters, "name": ["in", crm_contact_names(filters.get("name"))]}
+	return frappe.call(upstream, doctype=doctype, filters=filters, **kwargs)
+
+
+def crm_contact_names(name_filter=None) -> list[str]:
+	"""Names of contacts linked to a CRM Lead, CRM Deal, CRM Organization or Customer."""
+	DynamicLink = frappe.qb.DocType("Dynamic Link")
+	DealContact = frappe.qb.DocType("CRM Contacts")
+	Deal = frappe.qb.DocType("CRM Deal")
+	Customer = frappe.qb.DocType("Customer")
+
+	# Resolved to a list first: list filters cannot take a subquery, and a correlated
+	# lookup per contact row takes minutes on ~190k contacts.
+	names = (
+		frappe.qb.from_(DynamicLink)
+		.select(DynamicLink.parent)
+		.where(
+			(DynamicLink.parenttype == "Contact") & DynamicLink.link_doctype.isin(_CRM_CONTACT_LINK_DOCTYPES)
+		)
+		.union(
+			frappe.qb.from_(DealContact)
+			.select(DealContact.contact)
+			.where(DealContact.parenttype == "CRM Deal")
+		)
+		.union(frappe.qb.from_(Deal).select(Deal.contact))
+		.union(frappe.qb.from_(Deal).select(Deal.custom_vip_contact))
+		.union(frappe.qb.from_(Customer).select(Customer.customer_primary_contact))
+	).run(pluck=True)
+	names = [name for name in names if name]
+	if not name_filter:
+		return names
+
+	# The list's own filter on name shares the "name" key, so apply it here.
+	operator, value = name_filter if isinstance(name_filter, list | tuple) else ("=", name_filter)
+	return frappe.get_all("Contact", filters=[["name", "in", names], ["name", operator, value]], pluck="name")

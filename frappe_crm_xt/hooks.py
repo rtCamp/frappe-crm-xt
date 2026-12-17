@@ -64,6 +64,8 @@ override_whitelisted_methods = {
 	# parent is a Lead/Deal — upstream can't actually unlink them, so showing
 	# them as blockers is misleading. They get cleaned up via on_trash above.
 	"crm.api.doc.get_linked_docs_of_document": "frappe_crm_xt.api.doc.get_linked_docs_of_document",
+	# Show only CRM-related contacts (lead, deal, organization, customer) in the CRM Contacts list.
+	"crm.api.doc.get_data": "frappe_crm_xt.api.doc.get_data",
 	# Bump Link dropdown default page_length 10 → 20 (frontend sends none).
 	"frappe.desk.search.search_link": "frappe_crm_xt.api.search.search_link",
 	# Match and show deals by our Title field in the ⌘K command palette.
