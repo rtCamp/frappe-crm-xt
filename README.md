@@ -16,7 +16,7 @@ Supported version: Frappe CRM v1.91.0 or later, or any v16 release (Frappe Frame
 | Email | [Gmail thread integration](#gmail-thread-integration) *(optional)* |
 | Delete | [Clean delete of leads and deals](#clean-delete-of-leads-and-deals) |
 | ERPNext | [Quotation auto-items](#quotation-auto-items) *(optional)* |
-| Notes | [Note posting date](#note-posting-date) |
+| Notes | [Note posting date](#note-posting-date), [meetings in the Notes tab](#meetings-in-the-notes-tab) *(optional)* |
 
 ## Requirements
 
@@ -25,6 +25,7 @@ Supported version: Frappe CRM v1.91.0 or later, or any v16 release (Frappe Frame
 | `crm` (Frappe CRM v1.91.0 or later, or v16) | Yes |
 | `erpnext` | Optional. Needed for Quotation auto-items and holiday lists from a company. |
 | `frappe_gmail_thread` | Optional. Needed for the Gmail thread integration. |
+| `rtminutes` | Optional. Needed for meetings in the Notes tab. |
 
 ## Installation
 
@@ -278,6 +279,16 @@ When a user creates a Quotation from a deal, the app fills the items, customer, 
 
 Notes get a **Posting Date** that defaults to now. The date cannot be in the future. The note's creation time matches the posting date.
 
+## Meetings in the Notes tab
+
+When `rtminutes` is installed, the **Notes** tab of a lead or deal also lists the meetings that link to the record, after its notes.
+
+- Users see only the meetings that they can read.
+- Click a meeting to read its details, summary and transcript.
+- **Edit** opens the meeting in Desk. The meeting is not copied into CRM.
+
+The tab reads meetings only through `rtminutes.api.meetings.get_meetings`.
+
 ---
 
 ## Architecture
@@ -285,7 +296,7 @@ Notes get a **Posting Date** that defaults to now. The date cannot be in the fut
 The app has two parts:
 
 - **Backend.** Doc events, scheduled jobs, `override_whitelisted_methods`, custom fields, property setters and CRM Form Script fixtures.
-- **Frontend bundle.** Vite builds a Vue 3 IIFE bundle (`crm_xt_app.js`) that loads into the CRM single-page app. A `MutationObserver` in `App.vue` adds the sidebar items, the `/xt/` routes, the Events tab and the follow button. The app does not change CRM source files.
+- **Frontend bundle.** Vite builds a Vue 3 IIFE bundle (`crm_xt_app.js`) that loads into the CRM single-page app. A `MutationObserver` in `App.vue` adds the sidebar items, the `/xt/` routes, the Events tab, the meetings in the Notes tab and the follow button. The app does not change CRM source files.
 
 The bundle has its own copy of [frappe-ui](https://github.com/frappe/frappe-ui). CRM v16 uses a newer frappe-ui that changed class names, for example `rounded` became `rounded-4`. `frontend/src/styles/bundle.css` maps the old class names that the bundle uses to the new CRM design tokens. These rules are global on purpose: CRM elements that still use the old names also get their corners back.
 
@@ -308,6 +319,7 @@ The bundle has its own copy of [frappe-ui](https://github.com/frappe/frappe-ui).
 | `ListFilterLocal.vue` | Filter panel of the list view |
 | `InjectedEventsTab.vue` | Events tab |
 | `InjectedEventModal.vue` | Event create and edit dialog |
+| `MeetingCards.vue` | Meetings in the Notes tab. `utils/meetingsInNotes.js` puts them in place. |
 | `EventNotifications.vue` | Notification rules of an event |
 | `Attendee.vue`, `UserAvatar.vue` | Attendee input and avatars |
 

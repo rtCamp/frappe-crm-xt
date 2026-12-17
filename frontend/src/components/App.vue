@@ -4,6 +4,7 @@
 import { ref, onMounted, onUnmounted, h, createApp } from 'vue'
 import ExtListView from './ExtListView.vue'
 import InjectedEventsTab from './InjectedEventsTab.vue'
+import { syncMeetings } from '../utils/meetingsInNotes.js'
 import {
   cloneNativeRow,
   cloneNativeSectionLabel,
@@ -933,6 +934,7 @@ onMounted(() => {
       injectCustomSidebarBtns()
       _syncActiveRow()
       _tryInjectEventsTab()
+      syncMeetings(_getCurrentDocInfo())
       // Only inject follow button if on a detail page
       if (_getCurrentDocInfo()) {
         _tryInjectFollowBtn()
@@ -954,6 +956,7 @@ onMounted(() => {
     _syncActiveRow()
     // Try to inject events tab whenever DOM changes (tab switches, navigation)
     _tryInjectEventsTab()
+    syncMeetings(_getCurrentDocInfo())
     // Try to inject follow button whenever DOM changes (only on detail pages)
     if (_getCurrentDocInfo()) {
       _tryInjectFollowBtn()

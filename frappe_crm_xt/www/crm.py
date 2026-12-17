@@ -21,8 +21,15 @@ EXTENSION_STYLES = [
 ]
 
 
+def has_meetings() -> bool:
+	"""Whether rtMinutes is installed. If so, a lead or deal's Notes tab also lists its meetings."""
+	return "rtminutes" in frappe.get_installed_apps()
+
+
 def get_context():
 	context = _crm_get_context()
+	# FCRM's crm.html puts each boot key on `window`.
+	context.boot["has_meetings"] = has_meetings()
 	context.crm_xt_html = _render_fcrm_html_with_extensions(context)
 	return context
 
