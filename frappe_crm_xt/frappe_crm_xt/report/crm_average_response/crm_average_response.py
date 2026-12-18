@@ -17,13 +17,13 @@ def get_data(filters=None):
 	weekday = today.weekday()
 
 	last_monday = add_days(today, -(weekday + 7))
-	last_sunday = add_days(today, -(weekday + 1))
+	this_monday = add_days(today, -weekday)
 
 	query = """
 	SELECT
 		t.deal_owner AS sales_person,
 		AVG(t.first_response_time) AS avg_first_response,
-		AVG(t.custom_last_response_time) AS avg_followup_time,
+		AVG(t.last_response_time) AS avg_followup_time,
         ROUND(
             SUM(CASE WHEN t.sla_status = 'Fulfilled' THEN 1 ELSE 0 END) * 100.0 / COUNT(t.name),
             2
@@ -31,12 +31,11 @@ def get_data(filters=None):
         MIN(t.first_response_time) AS fastest_response,
         MAX(t.first_response_time) AS slowest_response
 	FROM `tabCRM Deal` t
-	LEFT JOIN `tabUser` u ON u.name = t.deal_owner
-	WHERE t.modified BETWEEN %s AND %s
+	WHERE t.modified >= %s AND t.modified < %s
 	GROUP BY t.deal_owner
     """
 
-	return frappe.db.sql(query, (last_monday, last_sunday), as_dict=True)
+	return frappe.db.sql(query, (last_monday, this_monday), as_dict=True)
 
 
 def get_columns():
