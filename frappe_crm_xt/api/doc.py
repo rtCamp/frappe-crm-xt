@@ -44,7 +44,8 @@ def get_data(doctype: str, filters: dict, **kwargs):
 
 	if doctype == "Contact":
 		filters = {**filters, "name": ["in", crm_contact_names(filters.get("name"))]}
-	return frappe.call(upstream, doctype=doctype, filters=filters, **kwargs)
+	# The request also carries arguments upstream does not take (such as `cmd`); drop those.
+	return upstream(doctype=doctype, filters=filters, **frappe.get_newargs(upstream, kwargs))
 
 
 @frappe.whitelist()
