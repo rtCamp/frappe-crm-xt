@@ -48,6 +48,12 @@ doc_events = {
 }
 
 
+extend_doctype_class = {
+	"FCRM Note": ["frappe_crm_xt.overrides.fcrm_note.FCRMNoteDealPipeline"],
+	"CRM Deal": ["frappe_crm_xt.overrides.crm_deal.CRMDealIntakeDedup"],
+}
+
+
 override_whitelisted_methods = {
 	# Append frappe_gmail_thread activity entries to FCRM's activity feed.
 	"crm.api.activities.get_activities": "frappe_crm_xt.api.activity.get_activities",
