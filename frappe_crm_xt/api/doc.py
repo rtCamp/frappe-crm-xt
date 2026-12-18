@@ -47,9 +47,34 @@ def get_data(doctype: str, filters: dict, **kwargs):
 	return frappe.call(upstream, doctype=doctype, filters=filters, **kwargs)
 
 
+@frappe.whitelist()
+def export_query():
+	"""Run Frappe's list export, limiting a Contact export from the CRM UI to CRM-related contacts."""
+	from urllib.parse import urlparse
+
+	from frappe.desk import reportview
+
+	form = frappe.form_dict
+	# The CRM UI and the desk share this endpoint; only the page the request came from tells them apart.
+	referer_path = urlparse(frappe.get_request_header("Referer") or "").path
+	if form.get("doctype") == "Contact" and referer_path.startswith("/crm"):
+		filters = frappe.parse_json(form.get("filters")) or {}
+		if isinstance(filters, dict):
+			filters = {**filters, "name": ["in", crm_contact_names(filters.get("name"))]}
+		else:
+			filters = [*filters, ["Contact", "name", "in", crm_contact_names()]]
+		form.filters = frappe.as_json(filters)
+	return reportview.export_query()
+
+
 def crm_contact_names(name_filter=None) -> list[str]:
-	"""Names of contacts linked to a CRM Lead, CRM Deal, CRM Organization or Customer."""
+	"""Names of contacts linked to a CRM Lead, CRM Deal, CRM Organization or Customer.
+
+	A contact with a company name also counts: that is all the CRM UI stores when an
+	organization is picked or typed on a contact.
+	"""
 	DynamicLink = frappe.qb.DocType("Dynamic Link")
+	Contact = frappe.qb.DocType("Contact")
 	DealContact = frappe.qb.DocType("CRM Contacts")
 	Deal = frappe.qb.DocType("CRM Deal")
 	Customer = frappe.qb.DocType("Customer")
@@ -70,6 +95,11 @@ def crm_contact_names(name_filter=None) -> list[str]:
 		.union(frappe.qb.from_(Deal).select(Deal.contact))
 		.union(frappe.qb.from_(Deal).select(Deal.custom_vip_contact))
 		.union(frappe.qb.from_(Customer).select(Customer.customer_primary_contact))
+		.union(
+			frappe.qb.from_(Contact)
+			.select(Contact.name)
+			.where(Contact.company_name.isnotnull() & (Contact.company_name != ""))
+		)
 	).run(pluck=True)
 	names = [name for name in names if name]
 	if not name_filter:

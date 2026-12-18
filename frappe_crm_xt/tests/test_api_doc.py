@@ -6,7 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from frappe_crm_xt.api.doc import get_data, get_linked_docs_of_document
+from frappe_crm_xt.api.doc import export_query, get_data, get_linked_docs_of_document
 
 
 class TestApiDoc(IntegrationTestCase):
@@ -73,9 +73,16 @@ class TestApiDoc(IntegrationTestCase):
 
 class TestContactListData(IntegrationTestCase):
 	@staticmethod
-	def make_contact(first_name, links=()):
+	def make_contact(first_name, links=(), company_name=None):
 		return (
-			frappe.get_doc({"doctype": "Contact", "first_name": first_name, "links": list(links)})
+			frappe.get_doc(
+				{
+					"doctype": "Contact",
+					"first_name": first_name,
+					"links": list(links),
+					"company_name": company_name,
+				}
+			)
 			.insert(ignore_permissions=True)
 			.name
 		)
@@ -89,7 +96,9 @@ class TestContactListData(IntegrationTestCase):
 			"Xt List Org", [{"link_doctype": "CRM Organization", "link_name": org.name}]
 		)
 		cls.deal_contact = cls.make_contact("Xt List Deal")
+		cls.company_contact = cls.make_contact("Xt List Company", company_name="Xt Any Typed Company")
 		cls.unrelated_contact = cls.make_contact("Xt List Unrelated")
+		cls.related = {cls.org_contact, cls.deal_contact, cls.company_contact}
 		frappe.get_doc(
 			{"doctype": "CRM Deal", "title": "Xt List Deal", "contacts": [{"contact": cls.deal_contact}]}
 		).insert(ignore_permissions=True)
@@ -98,8 +107,8 @@ class TestContactListData(IntegrationTestCase):
 	def test_contact_list_shows_only_crm_related_contacts(self):
 		out = get_data(doctype="Contact", filters=self.filters, order_by="modified desc")
 
-		self.assertEqual({row.name for row in out["data"]}, {self.org_contact, self.deal_contact})
-		self.assertEqual(out["total_count"], 2)
+		self.assertEqual({row.name for row in out["data"]}, self.related)
+		self.assertEqual(out["total_count"], 3)
 
 	def test_name_filter_from_the_list_is_kept(self):
 		filters = {"name": ["in", [self.deal_contact, self.unrelated_contact]]}
@@ -114,3 +123,24 @@ class TestContactListData(IntegrationTestCase):
 
 		with patch("crm.api.doc.get_data", side_effect=lambda **kwargs: kwargs["filters"]):
 			self.assertEqual(get_data(doctype="CRM Deal", filters={}, order_by="modified desc"), {})
+
+	def exported_names(self, referer):
+		"""Names an export of the test contacts would hold, for a request sent from the given page."""
+		from werkzeug.test import EnvironBuilder
+		from werkzeug.wrappers import Request
+
+		frappe.local.request = Request(EnvironBuilder(headers={"Referer": referer}).get_environ())
+		frappe.local.form_dict = frappe._dict(doctype="Contact", filters=frappe.as_json(self.filters))
+		with patch("frappe.desk.reportview.export_query", side_effect=lambda: frappe.form_dict.filters):
+			filters = frappe.parse_json(export_query())
+		return set(frappe.get_all("Contact", filters=filters, pluck="name"))
+
+	def test_export_from_crm_holds_only_crm_related_contacts(self):
+		names = self.exported_names("http://localhost/crm/contacts/view/list")
+
+		self.assertEqual(names, self.related)
+
+	def test_export_from_desk_is_not_restricted(self):
+		names = self.exported_names("http://localhost/desk/contact")
+
+		self.assertIn(self.unrelated_contact, names)
