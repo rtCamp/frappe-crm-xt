@@ -65,6 +65,7 @@ override_whitelisted_methods = {
 	# them as blockers is misleading. They get cleaned up via on_trash above.
 	"crm.api.doc.get_linked_docs_of_document": "frappe_crm_xt.api.doc.get_linked_docs_of_document",
 	# Show only CRM-related contacts (lead, deal, organization, customer) in the CRM Contacts list.
+	# CRM develop lists Contacts through crm.api.lists.get_list_view; move this override when that ships.
 	"crm.api.doc.get_data": "frappe_crm_xt.api.doc.get_data",
 	"frappe.desk.reportview.export_query": "frappe_crm_xt.api.doc.export_query",
 	# Bump Link dropdown default page_length 10 → 20 (frontend sends none).

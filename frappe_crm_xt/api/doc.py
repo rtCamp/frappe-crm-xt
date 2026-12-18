@@ -43,7 +43,9 @@ def get_data(doctype: str, filters: dict, **kwargs):
 	from crm.api.doc import get_data as upstream
 
 	if doctype == "Contact":
-		filters = {**filters, "name": ["in", crm_contact_names(filters.get("name"))]}
+		# Upstream merges default_filters last, where a filter on name would replace the restriction.
+		filters = {**filters, **(frappe.parse_json(kwargs.pop("default_filters", None)) or {})}
+		filters["name"] = ["in", crm_contact_names(filters)]
 	# The request also carries arguments upstream does not take (such as `cmd`); drop those.
 	return upstream(doctype=doctype, filters=filters, **frappe.get_newargs(upstream, kwargs))
 
@@ -61,14 +63,14 @@ def export_query():
 	if form.get("doctype") == "Contact" and referer_path.startswith("/crm"):
 		filters = frappe.parse_json(form.get("filters")) or {}
 		if isinstance(filters, dict):
-			filters = {**filters, "name": ["in", crm_contact_names(filters.get("name"))]}
+			filters = {**filters, "name": ["in", crm_contact_names(filters)]}
 		else:
-			filters = [*filters, ["Contact", "name", "in", crm_contact_names()]]
+			filters = [*filters, ["Contact", "name", "in", crm_contact_names({})]]
 		form.filters = frappe.as_json(filters)
 	return reportview.export_query()
 
 
-def crm_contact_names(name_filter=None) -> list[str]:
+def crm_contact_names(filters: dict) -> list[str]:
 	"""Names of contacts linked to a CRM Lead, CRM Deal, CRM Organization or Customer.
 
 	A contact with a company name also counts: that is all the CRM UI stores when an
@@ -78,11 +80,10 @@ def crm_contact_names(name_filter=None) -> list[str]:
 	Contact = frappe.qb.DocType("Contact")
 	DealContact = frappe.qb.DocType("CRM Contacts")
 	Deal = frappe.qb.DocType("CRM Deal")
-	Customer = frappe.qb.DocType("Customer")
 
 	# Resolved to a list first: list filters cannot take a subquery, and a correlated
 	# lookup per contact row takes minutes on ~190k contacts.
-	names = (
+	query = (
 		frappe.qb.from_(DynamicLink)
 		.select(DynamicLink.parent)
 		.where(
@@ -95,17 +96,21 @@ def crm_contact_names(name_filter=None) -> list[str]:
 		)
 		.union(frappe.qb.from_(Deal).select(Deal.contact))
 		.union(frappe.qb.from_(Deal).select(Deal.custom_vip_contact))
-		.union(frappe.qb.from_(Customer).select(Customer.customer_primary_contact))
 		.union(
 			frappe.qb.from_(Contact)
 			.select(Contact.name)
 			.where(Contact.company_name.isnotnull() & (Contact.company_name != ""))
 		)
-	).run(pluck=True)
-	names = [name for name in names if name]
-	if not name_filter:
+	)
+	# ERPNext is optional, so the Customer table may not exist.
+	if frappe.db.table_exists("Customer"):
+		Customer = frappe.qb.DocType("Customer")
+		query = query.union(frappe.qb.from_(Customer).select(Customer.customer_primary_contact))
+	names = [name for name in query.run(pluck=True) if name]
+	if "name" not in filters:
 		return names
 
 	# The list's own filter on name shares the "name" key, so apply it here.
+	name_filter = filters["name"]
 	operator, value = name_filter if isinstance(name_filter, list | tuple) else ("=", name_filter)
 	return frappe.get_all("Contact", filters=[["name", "in", names], ["name", operator, value]], pluck="name")

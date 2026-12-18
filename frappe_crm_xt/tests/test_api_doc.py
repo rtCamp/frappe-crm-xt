@@ -117,6 +117,30 @@ class TestContactListData(IntegrationTestCase):
 
 		self.assertEqual([row.name for row in out["data"]], [self.deal_contact])
 
+	def test_default_filters_cannot_replace_the_restriction(self):
+		out = get_data(
+			doctype="Contact",
+			filters=self.filters,
+			default_filters={"name": ["in", [self.unrelated_contact, self.deal_contact]]},
+			order_by="modified desc",
+		)
+
+		self.assertEqual([row.name for row in out["data"]], [self.deal_contact])
+
+	def test_blank_name_filter_matches_nothing(self):
+		out = get_data(doctype="Contact", filters={**self.filters, "name": ""}, order_by="modified desc")
+
+		self.assertEqual(out["data"], [])
+
+	def test_list_works_without_the_customer_table(self):
+		exists = frappe.db.table_exists
+		with patch.object(
+			frappe.db, "table_exists", side_effect=lambda name: name != "Customer" and exists(name)
+		):
+			out = get_data(doctype="Contact", filters=self.filters, order_by="modified desc")
+
+		self.assertEqual({row.name for row in out["data"]}, self.related)
+
 	def test_other_lists_are_not_restricted(self):
 		names = frappe.get_list("Contact", filters=self.filters, pluck="name")
 		self.assertIn(self.unrelated_contact, names)
@@ -129,6 +153,10 @@ class TestContactListData(IntegrationTestCase):
 		from werkzeug.test import EnvironBuilder
 		from werkzeug.wrappers import Request
 
+		# Put the request state back, so later tests do not see this fake request.
+		previous = getattr(frappe.local, "request", None), frappe.local.form_dict
+		self.addCleanup(setattr, frappe.local, "request", previous[0])
+		self.addCleanup(setattr, frappe.local, "form_dict", previous[1])
 		frappe.local.request = Request(EnvironBuilder(headers={"Referer": referer}).get_environ())
 		frappe.local.form_dict = frappe._dict(doctype="Contact", filters=frappe.as_json(self.filters))
 		with patch("frappe.desk.reportview.export_query", side_effect=lambda: frappe.form_dict.filters):
