@@ -128,5 +128,15 @@
   "name": "CRM Deal Project Filter",
   "view": "Form",
   "script": "class CRMDeal {\n  // Restrict Project to those of the Customer(s) linked to the selected organization.\n  async organization() {\n    this.doc.custom_project = ''\n    await this.filterProjects()\n    await this.fillFromOrganization()\n  }\n\n  async onLoad() {\n    await this.filterProjects()\n  }\n\n  // Copy the organization's details onto the deal, clearing fields the organization leaves blank (the user can edit afterwards).\n  async fillFromOrganization() {\n    const organization = this.doc.organization\n    if (!organization) return\n    const org = await call('frappe.client.get', {\n      doctype: 'CRM Organization',\n      name: organization,\n    })\n    if (organization !== this.doc.organization) return\n    for (const f of ['annual_revenue', 'custom_key_account', 'industry', 'no_of_employees', 'territory', 'website']) {\n      this.doc[f] = org[f]\n    }\n  }\n\n  async filterProjects() {\n    const org = this.doc.organization\n    const customers = org\n      ? await call('frappe.client.get_list', {\n          doctype: 'Customer',\n          filters: { custom_crm_organization: org },\n          fields: ['name'],\n          limit_page_length: 0,\n        })\n      : []\n    if (org !== this.doc.organization) return\n    this.setFieldProperty(\n      'custom_project',\n      'link_filters',\n      org\n        // Linked Customers, else an unlinked Customer named after the organization (validate_project allows both).\n        ? JSON.stringify({ customer: ['in', customers.length ? customers.map((c) => c.name) : [org]] })\n        // No organization: offer nothing (validate_project rejects it anyway).\n        // ['in', ['']] would match Projects without a customer, and an empty 'in' is dropped.\n        : JSON.stringify({ name: ['is', 'not set'] }),\n    )\n  }\n}\n"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "CRM Form Script",
+  "dt": "Contact",
+  "enabled": 1,
+  "is_standard": 0,
+  "name": "Contact Company Name Mandatory",
+  "script": "class Contact {\n  // The New Contact dialog only: a saved contact has a name, and the desk form is not affected.\n  onRender() {\n    if (!this.doc.name) this.setFieldProperty('company_name', 'reqd', 1)\n  }\n\n  // The dialog checks required fields from the layout, not from scripts, so the check is repeated here.\n  onBeforeCreate() {\n    if (!String(this.doc.company_name || '').trim()) throwError(__('Company Name is required'))\n  }\n}\n",
+  "view": "Form"
  }
 ]
