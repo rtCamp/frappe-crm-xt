@@ -3,6 +3,8 @@
 
 import frappe
 from frappe import _
+from frappe.query_builder import Case
+from frappe.query_builder.functions import Avg, Count, Max, Min, Round, Sum
 from frappe.utils import add_days, getdate
 
 
@@ -19,24 +21,22 @@ def get_data(filters=None):
 	last_monday = add_days(today, -(weekday + 7))
 	last_sunday = add_days(today, -(weekday + 1))
 
-	query = """
-	SELECT
-		t.deal_owner AS sales_person,
-		AVG(t.first_response_time) AS avg_first_response,
-		AVG(t.custom_last_response_time) AS avg_followup_time,
-        ROUND(
-            SUM(CASE WHEN t.sla_status = 'Fulfilled' THEN 1 ELSE 0 END) * 100.0 / COUNT(t.name),
-            2
-        ) AS sla_met,
-        MIN(t.first_response_time) AS fastest_response,
-        MAX(t.first_response_time) AS slowest_response
-	FROM `tabCRM Deal` t
-	LEFT JOIN `tabUser` u ON u.name = t.deal_owner
-	WHERE t.modified BETWEEN %s AND %s
-	GROUP BY t.deal_owner
-    """
+	deal = frappe.qb.DocType("CRM Deal")
+	sla_met = Case().when(deal.sla_status == "Fulfilled", 1).else_(0)
 
-	return frappe.db.sql(query, (last_monday, last_sunday), as_dict=True)
+	return (
+		frappe.qb.from_(deal)
+		.select(
+			deal.deal_owner.as_("sales_person"),
+			Avg(deal.first_response_time).as_("avg_first_response"),
+			Round(Sum(sla_met) * 100.0 / Count(deal.name), 2).as_("sla_met"),
+			Min(deal.first_response_time).as_("fastest_response"),
+			Max(deal.first_response_time).as_("slowest_response"),
+		)
+		.where(deal.modified.between(last_monday, last_sunday))
+		.groupby(deal.deal_owner)
+		.run(as_dict=True)
+	)
 
 
 def get_columns():
@@ -51,12 +51,6 @@ def get_columns():
 		{
 			"label": _("Avg First Response"),
 			"fieldname": "avg_first_response",
-			"fieldtype": "Duration",
-			"width": 200,
-		},
-		{
-			"label": _("Avg Follow-up Time"),
-			"fieldname": "avg_followup_time",
 			"fieldtype": "Duration",
 			"width": 200,
 		},
