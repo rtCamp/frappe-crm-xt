@@ -23,7 +23,6 @@ def get_data(filters=None):
 	SELECT
 		t.deal_owner AS sales_person,
 		AVG(t.first_response_time) AS avg_first_response,
-		AVG(t.custom_last_response_time) AS avg_followup_time,
         ROUND(
             SUM(CASE WHEN t.sla_status = 'Fulfilled' THEN 1 ELSE 0 END) * 100.0 / COUNT(t.name),
             2
@@ -51,12 +50,6 @@ def get_columns():
 		{
 			"label": _("Avg First Response"),
 			"fieldname": "avg_first_response",
-			"fieldtype": "Duration",
-			"width": 200,
-		},
-		{
-			"label": _("Avg Follow-up Time"),
-			"fieldname": "avg_followup_time",
 			"fieldtype": "Duration",
 			"width": 200,
 		},
