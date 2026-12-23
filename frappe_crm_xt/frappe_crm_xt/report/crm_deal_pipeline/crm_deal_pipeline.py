@@ -1,8 +1,11 @@
 # Copyright (c) 2025, rtCamp and contributors
 # For license information, please see license.txt
 
+from crm.api.exchange_rate import get_exchange_rate
 from frappe import _, qb
 from frappe.query_builder.functions import Count, Sum
+
+CURRENCY = "USD"
 
 
 def execute(filters=None):
@@ -19,13 +22,24 @@ def get_data(filters=None):
 		qb.from_(Deal)
 		.select(
 			Deal.status.as_("stage"),
+			Deal.currency,
 			Count(Deal.name).as_("deal_count"),
-			Sum(Deal.annual_revenue).as_("total_value"),
+			Sum(Deal.deal_value).as_("deal_value"),
 		)
-		.groupby(Deal.status)
+		.groupby(Deal.status, Deal.currency)
 	)
 
-	result = query.run(as_dict=True)
+	stages = {}
+	for row in query.run(as_dict=True):
+		stage = stages.setdefault(
+			row.stage, {"stage": row.stage, "deal_count": 0, "total_value": 0, "currency": CURRENCY}
+		)
+		stage["deal_count"] += row.deal_count
+		if row.deal_value:
+			rate = 1 if row.currency == CURRENCY else get_exchange_rate(row.currency, CURRENCY)
+			stage["total_value"] += row.deal_value * rate
+
+	result = list(stages.values())
 
 	# Calculate percentages and add metadata
 	total_deals = sum(row.get("deal_count", 0) for row in result)
@@ -66,6 +80,7 @@ def get_columns():
 			"label": _("Total Value"),
 			"fieldname": "total_value",
 			"fieldtype": "Currency",
+			"options": "currency",
 			"width": 150,
 		},
 		{
@@ -73,6 +88,13 @@ def get_columns():
 			"fieldname": "value_percentage",
 			"fieldtype": "Percent",
 			"width": 120,
+		},
+		{
+			"label": _("Currency"),
+			"fieldname": "currency",
+			"fieldtype": "Link",
+			"options": "Currency",
+			"hidden": 1,
 		},
 	]
 	return columns
