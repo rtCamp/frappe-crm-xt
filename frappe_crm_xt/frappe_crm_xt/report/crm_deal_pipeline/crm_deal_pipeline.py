@@ -1,6 +1,7 @@
 # Copyright (c) 2025, rtCamp and contributors
 # For license information, please see license.txt
 
+import frappe
 from crm.api.exchange_rate import get_exchange_rate
 from frappe import _, qb
 from frappe.query_builder.functions import Count, Sum
@@ -29,6 +30,7 @@ def get_data(filters=None):
 		.groupby(Deal.status, Deal.currency)
 	)
 
+	system_currency = frappe.db.get_single_value("FCRM Settings", "currency") or CURRENCY
 	stages = {}
 	for row in query.run(as_dict=True):
 		stage = stages.setdefault(
@@ -36,7 +38,8 @@ def get_data(filters=None):
 		)
 		stage["deal_count"] += row.deal_count
 		if row.deal_value:
-			rate = 1 if row.currency == CURRENCY else get_exchange_rate(row.currency, CURRENCY)
+			currency = row.currency or system_currency
+			rate = 1 if currency == CURRENCY else get_exchange_rate(currency, CURRENCY)
 			stage["total_value"] += row.deal_value * rate
 
 	result = list(stages.values())
